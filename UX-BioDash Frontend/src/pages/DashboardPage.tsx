@@ -244,8 +244,18 @@ export function DashboardPage() {
   }
 
   const pantallaCompleta = () => {
-    if (document.fullscreenElement) document.exitFullscreen()
-    else centro.current?.requestFullscreen?.()
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {})
+      return
+    }
+    const el = centro.current
+    if (!el?.requestFullscreen) {
+      setAviso('Este navegador no permite la pantalla completa. Usa la aplicación de escritorio o la tecla F11.')
+      return
+    }
+    // El navegador puede negarla (permisos, iframe o modo sin ventana): se avisa en lugar de fallar en silencio.
+    el.requestFullscreen().catch(() =>
+      setAviso('El navegador no permitió la pantalla completa. Prueba con la tecla F11 o con la aplicación de escritorio.'))
   }
 
   if (cargando) return <div className="center-state" style={{ height: '100%' }}><div className="spinner" />Cargando dashboard…</div>

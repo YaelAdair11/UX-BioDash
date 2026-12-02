@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, BarChart3 } from 'lucide-react'
 import type { AreaInteres, MetricasProyecto } from '../api/types'
 import { HelpCard } from '../components/HelpCard'
@@ -16,6 +16,8 @@ interface Props {
 }
 
 type Col = 'etiqueta' | 'ttffMs' | 'dwellTimeMs' | 'conteoFijaciones' | 'revisitas' | 'duracionMediaFijacionMs'
+/** Columnas de la tabla por participante; `ttff:<aoiId>` ordena por el TTFF de esa AOI. */
+type ColP = 'codigoSujeto' | 'conteoFijaciones' | 'duracionMediaFijacionMs' | 'duracionTotalMs' | `ttff:${number}`
 
 
 /** Tabla comparativa de métricas por AOI y por participante. */
@@ -42,6 +44,32 @@ export function MetricsPanel({ metricas, aois, cargando, sesionSeleccionada }: P
         {texto}
         {orden.col === col && (orden.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
         {ayuda && <span onClick={(e) => e.stopPropagation()}><HelpCard tema={ayuda} align={col === 'revisitas' || col === 'duracionMediaFijacionMs' ? 'right' : 'left'} /></span>}
+      </span>
+    </th>
+  )
+
+  // Tabla por participante: orden propio, por código de participante al inicio.
+  const [ordenP, setOrdenP] = useState<{ col: ColP; desc: boolean }>({ col: 'codigoSujeto', desc: false })
+
+  const filasParticipante = useMemo(() => {
+    if (!metricas) return []
+    const valor = (p: MetricasProyecto['porParticipante'][number]): string | number | null =>
+      ordenP.col.startsWith('ttff:') ? p.ttffPorAoi[ordenP.col.slice(5)] ?? null : p[ordenP.col as Exclude<ColP, `ttff:${number}`>]
+    return [...metricas.porParticipante].sort((a, b) => {
+      const va = valor(a), vb = valor(b)
+      // Quien nunca miró la AOI (TTFF nulo) queda siempre al final, en cualquier sentido.
+      if (va == null || vb == null) return va == null ? (vb == null ? 0 : 1) : -1
+      const c = typeof va === 'string' ? va.localeCompare(vb as string, 'es', { numeric: true }) : (va as number) - (vb as number)
+      return ordenP.desc ? -c : c
+    })
+  }, [metricas, ordenP])
+
+  const thP = (col: ColP, contenido: ReactNode) => (
+    <th className="sortable" onClick={() => setOrdenP((o) => ({ col, desc: o.col === col ? !o.desc : col !== 'codigoSujeto' }))}
+      aria-sort={ordenP.col === col ? (ordenP.desc ? 'descending' : 'ascending') : 'none'}>
+      <span className="row" style={{ gap: 4, display: 'inline-flex' }}>
+        {contenido}
+        {ordenP.col === col && (ordenP.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
       </span>
     </th>
   )
@@ -114,22 +142,24 @@ export function MetricsPanel({ metricas, aois, cargando, sesionSeleccionada }: P
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>Participante</th>
-                      <th>Fijaciones <HelpCard tema="conteo" /></th>
-                      <th>Duración media <HelpCard tema="duracionMedia" /></th>
-                      <th>Duración sesión</th>
+                      {thP('codigoSujeto', 'Participante')}
+                      {thP('conteoFijaciones', <>Fijaciones <span onClick={(e) => e.stopPropagation()}><HelpCard tema="conteo" /></span></>)}
+                      {thP('duracionMediaFijacionMs', <>Duración media <span onClick={(e) => e.stopPropagation()}><HelpCard tema="duracionMedia" /></span></>)}
+                      {thP('duracionTotalMs', 'Duración sesión')}
                       {aois.map((a, i) => (
-                        <th key={a.id}>
+                        <th key={a.id} className="sortable" onClick={() => setOrdenP((o) => ({ col: `ttff:${a.id}`, desc: o.col === `ttff:${a.id}` ? !o.desc : false }))}
+                          aria-sort={ordenP.col === `ttff:${a.id}` ? (ordenP.desc ? 'descending' : 'ascending') : 'none'}>
                           <span className="row" style={{ display: 'inline-flex', gap: 6 }}>
                             <i className="dot" style={{ background: colorAoi(aois, a.id) }} /> TTFF AOI {i + 1}
-                            {i === aois.length - 1 && <HelpCard tema="ttff" align="right" />}
+                            {ordenP.col === `ttff:${a.id}` && (ordenP.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
+                            {i === aois.length - 1 && <span onClick={(e) => e.stopPropagation()}><HelpCard tema="ttff" align="right" /></span>}
                           </span>
                         </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {metricas.porParticipante.map((p) => (
+                    {filasParticipante.map((p) => (
                       <tr key={p.sesionId}>
                         <td className="mono">{p.codigoSujeto}</td>
                         <td>{num(p.conteoFijaciones)}</td>
