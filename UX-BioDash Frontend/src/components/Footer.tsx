@@ -38,7 +38,7 @@ export function Footer() {
   const ind = USE_MOCK ? { color: 'var(--warn)', texto: 'Modo simulado (sin backend)' } : INDICADOR[conexion]
   return (
     <footer className="app-footer">
-      <span>UX-BioDash v1.0.0 | Sistema de Visualización y Análisis Biométrico</span>
+      <span>UX-BioDash v1.0.1 | Sistema de Visualización y Análisis Biométrico</span>
       {window.uxbiodash && <span className="badge" title={`Electron ${window.uxbiodash.versiones.electron}`}>Aplicación de escritorio</span>}
       <span className="hide-sm">Facultad de Estadística e Informática - Universidad Veracruzana</span>
       <span className="row" style={{ gap: 6 }} role="status" aria-live="polite">
