@@ -20,6 +20,7 @@ Implementa la documentación técnica en [`Documentación Tecnica/`](Documentaci
    | `DB_USERNAME` / `DB_PASSWORD` | `postgres` / `postgres` |
    | `CORS_ORIGINS` | `http://localhost:*,http://127.0.0.1:*` (patrones; admiten `*` en el puerto) |
    | `PORT` | `8080` |
+   | `DEMO_DATA` | `true` (proyectos de demostración; ver abajo) |
 
    Para Supabase basta con apuntar `DB_URL` a su cadena JDBC.
 3. Ejecuta:
@@ -27,6 +28,14 @@ Implementa la documentación técnica en [`Documentación Tecnica/`](Documentaci
    ./mvnw spring-boot:run
    ```
    Flyway crea el esquema (`src/main/resources/db/migration`) y Hibernate lo valida al iniciar.
+
+**Proyectos de demostración.** La primera vez que el servidor arranca con la base de datos vacía crea cuatro
+proyectos «Demo UEyes · …» (sitio web, póster, app móvil y aplicación de escritorio) con datos reales de
+eye tracking de UEyes (Jiang et al., CHI 2023, CC BY 4.0; 22 participantes cada uno), ya procesados y con sus
+AOIs, para explorar el dashboard sin datos propios. Son proyectos normales: se pueden editar o eliminar, y no
+vuelven a crearse (la marca `demo_sembrada` queda en la tabla `ajuste_sistema`). Una base que ya tenía
+proyectos no recibe la demostración. Para no crearlos, arranca con `DEMO_DATA=false`. Los archivos están en
+`src/main/resources/demo/`.
 
 **Pruebas:** `./mvnw test` — unitarias + integración de extremo a extremo contra un PostgreSQL 17 embebido (no requiere Docker ni credenciales). Incluye binarios para Windows, Linux y macOS (Intel y Apple Silicon).
 

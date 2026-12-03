@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.uxbiodash.backend.demo.DatosDemostracion;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -65,6 +66,9 @@ class UxbiodashBackendApplicationTests {
     @Autowired
     private ObjectMapper json;
 
+    @Autowired
+    private DatosDemostracion demostracion;
+
     private MockMvc mvc;
 
     @BeforeEach
@@ -78,9 +82,16 @@ class UxbiodashBackendApplicationTests {
         long estimuloId = crearEstimulo(proyectoId, 1920, 1080);
 
         // Imagen almacenada en PostgreSQL y servida de vuelta
-        mvc.perform(get("/api/estimulos/" + estimuloId + "/imagen"))
+        // con ETag y revalidacion (no max-age): si no cambio responde 304
+        String etag = mvc.perform(get("/api/estimulos/" + estimuloId + "/imagen"))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.IMAGE_PNG));
+                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Cache-Control", "no-cache"))
+                .andReturn().getResponse().getHeader("ETag");
+        assertThat(etag).isNotBlank();
+        mvc.perform(get("/api/estimulos/" + estimuloId + "/imagen").header("If-None-Match", etag))
+                .andExpect(status().isNotModified());
 
         // AOI sobre el cuadrante superior izquierdo
         JsonNode aoi = leer(mvc.perform(post("/api/estimulos/" + estimuloId + "/aois")
@@ -323,6 +334,41 @@ class UxbiodashBackendApplicationTests {
                         .header("Origin", "http://sitio-ajeno.com")
                         .header("Access-Control-Request-Method", "PUT"))
                 .andExpect(status().isForbidden());
+    }
+
+    /**
+     * Al arrancar con la base vacia se crean los 4 proyectos de demostracion de UEyes, ya procesados y con AOIs;
+     * si el usuario elimina uno no vuelve a aparecer en el siguiente arranque.
+     */
+    @Test
+    void creaLosProyectosDeDemostracionUnaSolaVez() throws Exception {
+        java.util.List<JsonNode> demos = new java.util.ArrayList<>();
+        leer(mvc.perform(get("/api/proyectos")).andExpect(status().isOk()).andReturn()).forEach(p -> {
+            if (p.get("nombre").asString().startsWith(DatosDemostracion.PREFIJO)) {
+                demos.add(p);
+            }
+        });
+        assertThat(demos).hasSize(4);
+        for (JsonNode p : demos) {
+            assertThat(p.get("participantes").asInt()).isEqualTo(22);
+            assertThat(p.get("aoisConfiguradas").asInt()).isBetween(3, 4);
+            assertThat(p.get("estado").asString()).isEqualTo("COMPLETADO");
+            assertThat(p.get("descripcion").asString()).contains("CC BY 4.0");
+            JsonNode metricas = leer(mvc.perform(get("/api/metricas/" + p.get("id").asLong()))
+                    .andExpect(status().isOk()).andReturn());
+            assertThat(metricas.get("totalFijaciones").asInt()).isGreaterThan(300);
+            assertThat(metricas.get("porAoi").size()).isGreaterThanOrEqualTo(3);
+        }
+
+        mvc.perform(delete("/api/proyectos/" + demos.get(0).get("id").asLong())).andExpect(status().isNoContent());
+        assertThat(demostracion.sembrarSiCorresponde()).isZero();
+        long restantes = 0;
+        for (JsonNode p : leer(mvc.perform(get("/api/proyectos")).andReturn())) {
+            if (p.get("nombre").asString().startsWith(DatosDemostracion.PREFIJO)) {
+                restantes++;
+            }
+        }
+        assertThat(restantes).isEqualTo(3);
     }
 
     @Test

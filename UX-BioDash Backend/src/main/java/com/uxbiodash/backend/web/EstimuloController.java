@@ -24,11 +24,11 @@ import com.uxbiodash.backend.web.dto.ApiDtos.SesionResponse;
 import com.uxbiodash.backend.web.dto.ApiDtos.TransicionesResponse;
 import jakarta.validation.Valid;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.DigestUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -72,12 +72,18 @@ public class EstimuloController {
         return estimulos.obtener(id);
     }
 
+    /**
+     * La imagen se revalida en cada uso (ETag del contenido): si no cambio, el servidor responde 304 sin
+     * reenviarla. No se usa max-age porque el mismo id puede corresponder a otra imagen al cambiar de servidor
+     * o de base de datos, y la aplicacion mostraria la captura equivocada.
+     */
     @GetMapping("/estimulos/{id}/imagen")
     public ResponseEntity<byte[]> imagen(@PathVariable Long id) {
         ImagenEstimulo img = estimulos.imagen(id);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(img.tipoMime()))
-                .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS))
+                .cacheControl(CacheControl.noCache())
+                .eTag(DigestUtils.md5DigestAsHex(img.contenido()))
                 .body(img.contenido());
     }
 
