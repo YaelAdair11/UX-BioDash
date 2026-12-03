@@ -76,8 +76,9 @@ export function IngestPage() {
     if (!puedeEnviar) return
     setEnviando(true); setError(null); setProgreso(0)
     try {
-      let pid = proyectoId
-      if (esNuevo) {
+      // Si un intento anterior ya creó el proyecto y falló la carga, se reutiliza en lugar de duplicarlo
+      let pid = proyectoId ?? proyecto?.id
+      if (!pid) {
         const p = await api.crearProyecto({ nombre: nombre.trim(), descripcion: descripcion.trim(), dispositivo })
         pid = p.id
         setProyecto(p)
